@@ -101,6 +101,7 @@ npm start      # разовый запуск
 **Возможные сообщения:**
 
 - `Invalid JSON` — тело не распознано как JSON
+- `Request body is required` — тело запроса пустое
 - `Invalid character data` — поля не прошли валидацию
 - `Invalid patch data` — поля PATCH не прошли валидацию
 - `Character not found` — `id` не найден

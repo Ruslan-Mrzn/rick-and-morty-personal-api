@@ -1,15 +1,15 @@
-import http from "node:http";
 import { randomUUID } from "node:crypto";
-import { characters, type Character } from "./data/characters";
+import http from "node:http";
+import { StatusCodes } from "http-status-codes";
+import { type Character, characters } from "./data/characters";
 import {
   getPathname,
   parseCharacterId,
-  readJsonBody,
+  readBody,
   sendError,
   sendJson,
 } from "./lib/http";
 import { parseCharacterInput, parseCharacterPatch } from "./lib/validate";
-import { StatusCodes } from "http-status-codes";
 
 function findCharacterIndex(id: string): number {
   return characters.findIndex((character) => character.id === id);
@@ -34,15 +34,13 @@ async function handleRequest(
     }
 
     if (method === "POST") {
-      let body: unknown;
-      try {
-        body = await readJsonBody(req);
-      } catch {
-        sendError(res, StatusCodes.BAD_REQUEST, "Invalid JSON");
+      const result = await readBody(req);
+      if (!result.ok) {
+        sendError(res, StatusCodes.BAD_REQUEST, result.message);
         return;
       }
 
-      const input = parseCharacterInput(body);
+      const input = parseCharacterInput(result.body);
       if (!input) {
         sendError(res, StatusCodes.BAD_REQUEST, "Invalid character data");
         return;
@@ -60,86 +58,72 @@ async function handleRequest(
 
   const id = parseCharacterId(pathname);
 
-  if (id) {
-    const index = findCharacterIndex(id);
-
-    if (method === "GET") {
-      if (index === -1) {
-        sendError(res, StatusCodes.NOT_FOUND, "Character not found");
-        return;
-      }
-      sendJson(res, StatusCodes.OK, characters[index]);
-      return;
-    }
-
-    if (method === "PUT") {
-      if (index === -1) {
-        sendError(res, StatusCodes.NOT_FOUND, "Character not found");
-        return;
-      }
-
-      let body: unknown;
-      try {
-        body = await readJsonBody(req);
-      } catch {
-        sendError(res, StatusCodes.BAD_REQUEST, "Invalid JSON");
-        return;
-      }
-
-      const input = parseCharacterInput(body);
-      if (!input) {
-        sendError(res, StatusCodes.BAD_REQUEST, "Invalid character data");
-        return;
-      }
-
-      characters[index] = { id, ...input };
-      sendJson(res, StatusCodes.OK, characters[index]);
-      return;
-    }
-
-    if (method === "PATCH") {
-      if (index === -1) {
-        sendError(res, StatusCodes.NOT_FOUND, "Character not found");
-        return;
-      }
-
-      let body: unknown;
-      try {
-        body = await readJsonBody(req);
-      } catch {
-        sendError(res, StatusCodes.BAD_REQUEST, "Invalid JSON");
-        return;
-      }
-
-      const patch = parseCharacterPatch(body);
-      if (!patch) {
-        sendError(res, StatusCodes.BAD_REQUEST, "Invalid patch data");
-        return;
-      }
-
-      if (characters[index]) {
-        characters[index] = { ...characters[index], ...patch };
-        sendJson(res, StatusCodes.OK, characters[index]);
-        return;
-      }
-    }
-
-    if (method === "DELETE") {
-      if (index === -1) {
-        sendError(res, StatusCodes.NOT_FOUND, "Character not found");
-        return;
-      }
-
-      characters.splice(index, 1);
-      sendJson(res, StatusCodes.NO_CONTENT);
-      return;
-    }
-
-    sendError(res, StatusCodes.METHOD_NOT_ALLOWED, "Method not allowed");
+  if (!id) {
+    sendError(res, StatusCodes.NOT_FOUND, "Not found");
     return;
   }
 
-  sendError(res, StatusCodes.NOT_FOUND, "Not found");
+  const index = findCharacterIndex(id);
+
+  if (index === -1) {
+    sendError(res, StatusCodes.NOT_FOUND, "Character not found");
+    return;
+  }
+
+  if (method === "GET") {
+    sendJson(res, StatusCodes.OK, characters[index]);
+    return;
+  }
+
+  if (method === "PUT") {
+    const result = await readBody(req);
+    if (!result.ok) {
+      sendError(res, StatusCodes.BAD_REQUEST, result.message);
+      return;
+    }
+
+    const input = parseCharacterInput(result.body);
+    if (!input) {
+      sendError(res, StatusCodes.BAD_REQUEST, "Invalid character data");
+      return;
+    }
+
+    characters[index] = { id, ...input };
+    sendJson(res, StatusCodes.OK, characters[index]);
+    return;
+  }
+
+  if (method === "PATCH") {
+    const result = await readBody(req);
+    if (!result.ok) {
+      sendError(res, StatusCodes.BAD_REQUEST, result.message);
+      return;
+    }
+
+    const patch = parseCharacterPatch(result.body);
+    if (!patch) {
+      sendError(res, StatusCodes.BAD_REQUEST, "Invalid patch data");
+      return;
+    }
+
+    const current = characters[index];
+    if (!current) {
+      sendError(res, StatusCodes.NOT_FOUND, "Character not found");
+      return;
+    }
+
+    characters[index] = { ...current, ...patch };
+    sendJson(res, StatusCodes.OK, characters[index]);
+    return;
+  }
+
+  if (method === "DELETE") {
+    characters.splice(index, 1);
+    sendJson(res, StatusCodes.NO_CONTENT);
+    return;
+  }
+
+  sendError(res, StatusCodes.METHOD_NOT_ALLOWED, "Method not allowed");
 }
 
 const server = http.createServer((req, res) => {
