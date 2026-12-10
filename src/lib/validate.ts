@@ -1,9 +1,10 @@
 import type {
+  CharacterFilters,
   CharacterGender,
   CharacterInput,
   CharacterPatch,
   CharacterStatus,
-} from "../data/characters";
+} from "@/data/characters";
 
 const STATUSES: CharacterStatus[] = ["alive", "dead", "unknown"];
 const GENDERS: CharacterGender[] = ["male", "female", "genderless", "unknown"];
@@ -93,4 +94,33 @@ export function parseCharacterPatch(body: unknown): CharacterPatch | null {
   }
 
   return Object.keys(patch).length > 0 ? patch : null;
+}
+
+export function parseCharacterFilters(query: unknown): CharacterFilters | null {
+  if (typeof query !== "object" || query === null) return null;
+
+  const params = query as Record<string, unknown>;
+  const filters: CharacterFilters = {};
+
+  if ("status" in params) {
+    const status =
+      typeof params.status === "string" ? params.status.trim() : params.status;
+
+    if (!isStatus(status)) return null;
+
+    filters.status = status;
+  }
+
+  if ("species" in params) {
+    const raw = params.species;
+
+    if (typeof raw !== "string") return null;
+
+    const species = raw.trim().toLowerCase();
+    if (!isNonEmptyString(species)) return null;
+
+    filters.species = species;
+  }
+
+  return filters;
 }
