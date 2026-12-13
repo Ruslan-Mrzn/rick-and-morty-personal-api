@@ -1,10 +1,9 @@
 import { Router } from "express";
 
-import { methodNotAllowed } from "@/controllers/errorsController";
-import { getHealth } from "@/controllers/healthController";
+import { getHealthHandler, methodNotAllowedHandler } from "@/controllers";
 
 const router = Router();
 
-router.route("/").get(getHealth).all(methodNotAllowed);
+router.route("/").get(getHealthHandler).all(methodNotAllowedHandler);
 
 export default router;

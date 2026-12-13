@@ -1,33 +1,40 @@
 import { Router } from "express";
 
 import {
-  createCharacter,
-  getCharacter,
-  getCharacterStats,
-  listCharacters,
-  patchCharacter,
-  removeCharacter,
-  replaceCharacter,
-} from "@/controllers/charactersController";
-import { methodNotAllowed } from "@/controllers/errorsController";
-import { parseFilters } from "@/middlewares/parseFilters";
+  createCharacterHandler,
+  getCharacterHandler,
+  getCharactersStatsHandler,
+  listCharactersHandler,
+  methodNotAllowedHandler,
+  patchCharacterHandler,
+  removeCharacterHandler,
+  replaceCharacterHandler,
+} from "@/controllers";
+import {
+  parseFilters,
+  validateCharacterBody,
+  validateCharacterPatchBody,
+} from "@/middlewares";
 
 const router = Router();
 
 router
   .route("/")
-  .get(parseFilters, listCharacters)
-  .post(createCharacter)
-  .all(methodNotAllowed);
+  .get(parseFilters, listCharactersHandler)
+  .post(validateCharacterBody, createCharacterHandler)
+  .all(methodNotAllowedHandler);
 
-router.route("/stats").get(getCharacterStats).all(methodNotAllowed);
+router
+  .route("/stats")
+  .get(getCharactersStatsHandler)
+  .all(methodNotAllowedHandler);
 
 router
   .route("/:id")
-  .get(getCharacter)
-  .put(replaceCharacter)
-  .patch(patchCharacter)
-  .delete(removeCharacter)
-  .all(methodNotAllowed);
+  .get(getCharacterHandler)
+  .put(validateCharacterBody, replaceCharacterHandler)
+  .patch(validateCharacterPatchBody, patchCharacterHandler)
+  .delete(removeCharacterHandler)
+  .all(methodNotAllowedHandler);
 
 export default router;

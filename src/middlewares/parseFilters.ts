@@ -1,7 +1,7 @@
 import type { RequestHandler } from "express";
 import { StatusCodes } from "http-status-codes";
 
-import { parseCharacterFilters } from "@/lib/validate";
+import { parseCharacterFilters } from "@/lib";
 
 export const parseFilters: RequestHandler = (req, res, next) => {
   const filters = parseCharacterFilters(req.query);

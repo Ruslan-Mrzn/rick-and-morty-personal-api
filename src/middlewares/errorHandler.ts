@@ -1,14 +1,14 @@
 import type { NextFunction, Request, Response } from "express";
 import { StatusCodes } from "http-status-codes";
 
-import { HttpError } from "@/lib/httpError";
+import { HttpError } from "@/lib";
 
 export function errorHandler(
   err: unknown,
   _req: Request,
   res: Response,
   next: NextFunction,
-): void {
+) {
   console.error(err);
 
   if (res.headersSent) {

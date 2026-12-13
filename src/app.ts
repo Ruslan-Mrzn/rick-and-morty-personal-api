@@ -1,10 +1,7 @@
 import express from "express";
 
-import { errorHandler } from "@/middlewares/errorHandler";
-import { notFoundHandler } from "@/middlewares/notFoundHandler";
-import { requestLogger } from "@/middlewares/requestLogger";
-import charactersRouter from "@/routes/charactersRoutes";
-import healthRouter from "@/routes/healthRoutes";
+import { errorHandler, notFoundHandler, requestLogger } from "@/middlewares";
+import { charactersRouter, healthRouter } from "@/routes";
 
 export function createApp() {
   const app = express();

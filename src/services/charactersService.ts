@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { StatusCodes } from "http-status-codes";
 
 import {
   type Character,
@@ -8,13 +9,14 @@ import {
   type CharacterStatus,
   type CharactersStats,
   characters,
-} from "../data/characters";
+} from "@/data";
+import { HttpError } from "@/lib";
 
-function findCharacterIndex(id: string): number {
-  return characters.findIndex((character) => character.id === id);
+function findCharacter(id: string): Character | undefined {
+  return characters.find((character) => character.id === id);
 }
 
-export function list(filters?: CharacterFilters): Character[] {
+export function listCharacters(filters?: CharacterFilters): Character[] {
   const status = filters?.status;
   const species = filters?.species;
 
@@ -31,7 +33,7 @@ export function list(filters?: CharacterFilters): Character[] {
   });
 }
 
-export function getStats(): CharactersStats {
+export function getCharactersStats(): CharactersStats {
   const byStatus: Record<CharacterStatus, number> = {
     alive: 0,
     dead: 0,
@@ -45,47 +47,55 @@ export function getStats(): CharactersStats {
   return { total: characters.length, byStatus };
 }
 
-export function getById(id: string): Character | null {
-  const index = findCharacterIndex(id);
-  return characters[index] ?? null;
+export function getCharacterById(id: string): Character {
+  const character = findCharacter(id);
+
+  if (character === undefined) {
+    throw new HttpError(StatusCodes.NOT_FOUND, "Character not found");
+  }
+
+  return character;
 }
 
-export function create(input: CharacterInput): Character {
+export function createCharacter(input: CharacterInput): Character {
   const created = { ...input, id: randomUUID() };
   characters.push(created);
   return created;
 }
 
-export function replace(id: string, input: CharacterInput): Character | null {
-  const index = findCharacterIndex(id);
+export function replaceCharacter(id: string, input: CharacterInput): Character {
+  const current = findCharacter(id);
 
-  if (index === -1) {
-    return null;
+  if (current === undefined) {
+    throw new HttpError(StatusCodes.NOT_FOUND, "Character not found");
   }
 
   const replaced = { ...input, id };
-  characters[index] = replaced;
+  characters[characters.indexOf(current)] = replaced;
   return replaced;
 }
 
-export function patch(id: string, patchData: CharacterPatch): Character | null {
-  const index = findCharacterIndex(id);
-  const current = characters[index];
+export function patchCharacter(
+  id: string,
+  patchData: CharacterPatch,
+): Character {
+  const current = findCharacter(id);
 
   if (current === undefined) {
-    return null;
+    throw new HttpError(StatusCodes.NOT_FOUND, "Character not found");
   }
 
   const patched = { ...current, ...patchData, id };
-  characters[index] = patched;
+  characters[characters.indexOf(current)] = patched;
   return patched;
 }
 
-export function remove(id: string): boolean {
-  const index = findCharacterIndex(id);
-  if (index === -1) {
-    return false;
+export function removeCharacter(id: string): void {
+  const current = findCharacter(id);
+
+  if (current === undefined) {
+    throw new HttpError(StatusCodes.NOT_FOUND, "Character not found");
   }
-  characters.splice(index, 1);
-  return true;
+
+  characters.splice(characters.indexOf(current), 1);
 }

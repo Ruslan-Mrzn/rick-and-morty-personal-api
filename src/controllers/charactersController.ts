@@ -1,124 +1,59 @@
 import type { Request, Response } from "express";
 import { StatusCodes } from "http-status-codes";
 
-import { parseCharacterInput, parseCharacterPatch } from "@/lib/validate";
-import * as charactersService from "@/services/charactersService";
+import {
+  createCharacter,
+  getCharacterById,
+  getCharactersStats,
+  listCharacters,
+  patchCharacter,
+  removeCharacter,
+  replaceCharacter,
+} from "@/services";
 
-export function listCharacters(req: Request, res: Response): void {
-  const characters = charactersService.list(req.filters);
+export function listCharactersHandler(req: Request, res: Response) {
+  const characters = listCharacters(req.filters);
   res.status(StatusCodes.OK).json(characters);
 }
 
-export function getCharacterStats(_req: Request, res: Response): void {
-  const stats = charactersService.getStats();
+export function getCharactersStatsHandler(_req: Request, res: Response) {
+  const stats = getCharactersStats();
   res.status(StatusCodes.OK).json(stats);
 }
 
-export function getCharacter(
+export function getCharacterHandler(
   req: Request<{ id: string }>,
   res: Response,
-): void {
-  const character = charactersService.getById(req.params.id);
-
-  if (character === null) {
-    res.status(StatusCodes.NOT_FOUND).json({ error: "Character not found" });
-    return;
-  }
-
+) {
+  const character = getCharacterById(req.params.id);
   res.status(StatusCodes.OK).json(character);
 }
 
-export function createCharacter(req: Request, res: Response): void {
-  if (req.body === undefined) {
-    res
-      .status(StatusCodes.BAD_REQUEST)
-      .json({ error: "Request body is required" });
-    return;
-  }
-
-  const body: unknown = req.body;
-  const input = parseCharacterInput(body);
-
-  if (input === null) {
-    res
-      .status(StatusCodes.BAD_REQUEST)
-      .json({ error: "Invalid character data" });
-    return;
-  }
-  const created = charactersService.create(input);
+export function createCharacterHandler(req: Request, res: Response) {
+  const created = createCharacter(req.characterInput);
   res.status(StatusCodes.CREATED).json(created);
 }
 
-export function replaceCharacter(
+export function replaceCharacterHandler(
   req: Request<{ id: string }>,
   res: Response,
-): void {
-  if (req.body === undefined) {
-    res
-      .status(StatusCodes.BAD_REQUEST)
-      .json({ error: "Request body is required" });
-    return;
-  }
-
-  const body: unknown = req.body;
-  const input = parseCharacterInput(body);
-
-  if (input === null) {
-    res
-      .status(StatusCodes.BAD_REQUEST)
-      .json({ error: "Invalid character data" });
-    return;
-  }
-
-  const replaced = charactersService.replace(req.params.id, input);
-
-  if (replaced === null) {
-    res.status(StatusCodes.NOT_FOUND).json({ error: "Character not found" });
-    return;
-  }
-
+) {
+  const replaced = replaceCharacter(req.params.id, req.characterInput);
   res.status(StatusCodes.OK).json(replaced);
 }
 
-export function patchCharacter(
+export function patchCharacterHandler(
   req: Request<{ id: string }>,
   res: Response,
-): void {
-  if (req.body === undefined) {
-    res
-      .status(StatusCodes.BAD_REQUEST)
-      .json({ error: "Request body is required" });
-    return;
-  }
-
-  const body: unknown = req.body;
-  const patch = parseCharacterPatch(body);
-
-  if (patch === null) {
-    res.status(StatusCodes.BAD_REQUEST).json({ error: "Invalid patch data" });
-    return;
-  }
-
-  const patched = charactersService.patch(req.params.id, patch);
-
-  if (patched === null) {
-    res.status(StatusCodes.NOT_FOUND).json({ error: "Character not found" });
-    return;
-  }
-
+) {
+  const patched = patchCharacter(req.params.id, req.characterPatch);
   res.status(StatusCodes.OK).json(patched);
 }
 
-export function removeCharacter(
+export function removeCharacterHandler(
   req: Request<{ id: string }>,
   res: Response,
-): void {
-  const removed = charactersService.remove(req.params.id);
-
-  if (!removed) {
-    res.status(StatusCodes.NOT_FOUND).json({ error: "Character not found" });
-    return;
-  }
-
+) {
+  removeCharacter(req.params.id);
   res.status(StatusCodes.NO_CONTENT).end();
 }
