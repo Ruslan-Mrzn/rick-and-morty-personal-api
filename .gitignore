@@ -30,3 +30,6 @@ Thumbs.db
 .cache/
 coverage/
 .nyc_output/
+
+# Временные файлы и личные заметки
+tmp/
