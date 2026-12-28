@@ -14,6 +14,7 @@ import {
   parseFilters,
   validateCharacterBody,
   validateCharacterPatchBody,
+  validateIdParam,
 } from "@/middlewares";
 
 const router = Router();
@@ -31,10 +32,10 @@ router
 
 router
   .route("/:id")
-  .get(getCharacterHandler)
-  .put(validateCharacterBody, replaceCharacterHandler)
-  .patch(validateCharacterPatchBody, patchCharacterHandler)
-  .delete(removeCharacterHandler)
+  .get(validateIdParam, getCharacterHandler)
+  .put(validateIdParam, validateCharacterBody, replaceCharacterHandler)
+  .patch(validateIdParam, validateCharacterPatchBody, patchCharacterHandler)
+  .delete(validateIdParam, removeCharacterHandler)
   .all(methodNotAllowedHandler);
 
 export default router;

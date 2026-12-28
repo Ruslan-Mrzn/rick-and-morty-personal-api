@@ -5,6 +5,7 @@ REST API для персонажей вселенной Rick and Morty на **Ex
 ## Требования
 
 - Node.js **24.19.0**
+- PostgreSQL (схема и данные создаются скриптами проекта)
 
 ## Установка
 
@@ -13,6 +14,30 @@ npm install
 ```
 
 `npm install` также устанавливает git-хуки (`prepare` → `husky`).
+
+## Переменные окружения
+
+Скопируйте `.env.example` в `.env` и заполните значения:
+
+```bash
+DATABASE_URL=postgresql://<user>:<password>@<host>:<port>/<database>
+PORT=3000
+```
+
+| Переменная     | Описание                                                        |
+| -------------- | --------------------------------------------------------------- |
+| `DATABASE_URL` | Строка подключения к PostgreSQL. Без неё приложение не стартует |
+| `PORT`         | Порт HTTP-сервера, по умолчанию `3000`                          |
+
+## База данных
+
+```bash
+npm run db:schema   # один раз: enum-типы, таблица, индексы
+npm run db:seed     # тестовые данные (идемпотентно)
+```
+
+`db:schema` не идемпотентен: повторный запуск упадёт на `CREATE TYPE ... already exists`.
+Для обновления данных используйте `db:seed`.
 
 ## Запуск
 
@@ -33,6 +58,8 @@ PORT=4000 npm start
 | --------------------- | -------------------------------------- |
 | `npm run dev`         | Запуск с перезагрузкой при изменениях  |
 | `npm start`           | Разовый запуск                         |
+| `npm run db:schema`   | Применение схемы БД (один раз)         |
+| `npm run db:seed`     | Засеивание тестовыми данными           |
 | `npm run check`       | Проверка форматирования и линт (Biome) |
 | `npm run check:write` | То же с автоисправлением               |
 | `npm run typecheck`   | Проверка типов (`tsc --noEmit`)        |
@@ -47,8 +74,12 @@ PORT=4000 npm start
 ## Структура проекта
 
 ```text
+db/
+├── schema.sql                    # enum-типы, таблица characters, индексы
+└── seed.sql                      # тестовые данные
+
 src/
-├── server.ts                     # точка входа: listen + обработка ошибок сервера
+├── server.ts                     # точка входа: listen, обработка ошибок, graceful shutdown
 ├── app.ts                        # сборка Express-приложения (слои, роутеры, обработчики)
 ├── routes/                       # привязка URL + HTTP-методов к контроллерам
 │   ├── charactersRoutes.ts
@@ -57,21 +88,37 @@ src/
 │   ├── charactersController.ts
 │   ├── healthController.ts
 │   └── errorsController.ts       # 405 Method not allowed
-├── services/                     # бизнес-логика, работа с хранилищем
+├── services/                     # бизнес-логика, доменные ошибки (HttpError)
 │   └── charactersService.ts
-├── data/                         # доменные типы и in-memory хранилище
-│   └── characters.ts
+├── repositories/                 # SQL-запросы к PostgreSQL
+│   └── charactersRepository.ts
 ├── middlewares/                  # сквозная обработка запросов
 │   ├── parseFilters.ts           # валидация query → req.filters
+│   ├── validateCharacterBody.ts  # валидация тела POST/PUT → req.characterInput
+│   ├── validateCharacterPatchBody.ts # валидация тела PATCH → req.characterPatch
+│   ├── validateIdParam.ts        # проверка :id на UUID-формат
 │   ├── requestLogger.ts          # лог метода, URL, статуса и времени
 │   ├── notFoundHandler.ts        # 404 для неизвестных путей
 │   └── errorHandler.ts           # централизованный обработчик ошибок
 ├── lib/                          # утилиты, не зависящие от HTTP
+│   ├── db.ts                     # singleton пула соединений pg
 │   ├── validate.ts               # чистые парсеры входных данных
 │   └── httpError.ts              # класс ошибки со статусом
 └── types/
-    └── express-augmentation.d.ts # расширение Express.Request полем filters
+    ├── character.ts              # доменные типы персонажей
+    └── express-augmentation.d.ts # расширение Express.Request (filters, input, patch)
 ```
+
+## Слои
+
+```
+HTTP → routes → middlewares (валидация) → controllers → services → repositories → PostgreSQL
+```
+
+- **middlewares** — валидация входных данных на границе HTTP;
+- **controllers** — только `req → service → res`, без SQL и валидации;
+- **services** — доменная логика, бросают `HttpError` для 404;
+- **repositories** — только параметризованный SQL (`$1`, `$2`, …), не знают об HTTP.
 
 ## Эндпоинты
 
@@ -106,6 +153,7 @@ src/
 | `POST`   | `/characters`     | `400 Bad Request`        | Данные не прошли валидацию (`Invalid character data`)         |
 | `GET`    | `/characters`     | `400 Bad Request`        | Неверные query-параметры (`Invalid query parameters`)         |
 | `GET`    | `/characters/:id` | `404 Not Found`          | Персонаж с таким `id` не найден                               |
+| любой    | `/characters/:id` | `404 Not Found`          | `id` не соответствует формату UUID                            |
 | `PUT`    | `/characters/:id` | `400 Bad Request`        | Тело отсутствует / неверный JSON / данные не прошли валидацию |
 | `PUT`    | `/characters/:id` | `404 Not Found`          | Персонаж с таким `id` не найден                               |
 | `PATCH`  | `/characters/:id` | `400 Bad Request`        | Тело отсутствует / неверный JSON / данные не прошли валидацию |
@@ -120,10 +168,10 @@ src/
 
 `GET /characters?status=alive&species=Human`
 
-| Параметр  | Тип    | Допустимые значения        | Поведение                                 |
-| --------- | ------ | -------------------------- | ----------------------------------------- |
-| `status`  | string | `alive`, `dead`, `unknown` | Точное совпадение, регистрозависимо       |
-| `species` | string | любая непустая строка      | Совпадение без учёта регистра, с `trim()` |
+| Параметр  | Тип    | Допустимые значения        | Поведение                                          |
+| --------- | ------ | -------------------------- | -------------------------------------------------- |
+| `status`  | string | `alive`, `dead`, `unknown` | Точное совпадение, регистрозависимо                |
+| `species` | string | любая непустая строка      | Поиск **подстроки** без учёта регистра, с `trim()` |
 
 Правила:
 
@@ -134,6 +182,8 @@ src/
 - `?species=` (пустое значение) → `400`;
 - `?status=alive&status=dead` (массив) → `400`;
 - неизвестные параметры (`?page=2`) игнорируются.
+
+Пример: `?species=Hum` найдёт `Human` (`species ILIKE '%Hum%'`).
 
 ### Статистика
 
@@ -207,6 +257,14 @@ src/
 }
 ```
 
+## Идентификатор персонажа
+
+`id` — UUID v4, генерируется в PostgreSQL (`DEFAULT gen_random_uuid()`). При создании персонажа
+(`POST`) `id` передавать не нужно — он приходит в ответе.
+
+Значения `:id`, не соответствующие формату UUID, отбрасываются middleware до обращения к БД
+и получают тот же `404`, что и отсутствующий персонаж.
+
 ## Формат ошибок
 
 Все ошибки возвращают JSON-объект:
@@ -222,7 +280,7 @@ src/
 - `Invalid character data` — поля не прошли валидацию
 - `Invalid patch data` — поля PATCH не прошли валидацию
 - `Invalid query parameters` — неверные query-параметры
-- `Character not found` — `id` не найден
+- `Character not found` — персонаж не найден либо `id` не является UUID
 - `Method not allowed` — метод не поддерживается для пути
 - `Not found` — путь не найден
 - `Internal server error` — непредвиденная ошибка сервера
@@ -234,4 +292,21 @@ src/
 
 ## Хранилище
 
-Данные хранятся в памяти (массив в `src/data/characters.ts`) и сбрасываются при перезапуске сервера. `id` генерируется через `randomUUID()` при создании.
+Данные хранятся в PostgreSQL в таблице `characters`. Соединения управляются пулом (`pg.Pool`,
+до 5 соединений) в `src/lib/db.ts`.
+
+Схема таблицы:
+
+| Колонка    | Тип                | Ограничения                                               |
+| ---------- | ------------------ | --------------------------------------------------------- |
+| `id`       | `UUID`             | PRIMARY KEY, `gen_random_uuid()`                          |
+| `name`     | `TEXT`             | NOT NULL                                                  |
+| `status`   | `character_status` | NOT NULL, enum: `alive`, `dead`, `unknown`                |
+| `species`  | `TEXT`             | NOT NULL                                                  |
+| `location` | `TEXT`             | NOT NULL                                                  |
+| `gender`   | `character_gender` | NOT NULL, enum: `male`, `female`, `genderless`, `unknown` |
+| `age`      | `INTEGER`          | NOT NULL, `CHECK (age >= 0)`                              |
+
+Индексы: `characters_status_idx` (по `status`), `characters_species_idx` (по `species`).
+
+Данные переживают перезапуск сервера.

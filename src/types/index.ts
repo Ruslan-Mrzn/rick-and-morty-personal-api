@@ -7,5 +7,4 @@ export type {
   CharacterSpecies,
   CharacterStatus,
   CharactersStats,
-} from "./characters";
-export { characters } from "./characters";
+} from "./character";
