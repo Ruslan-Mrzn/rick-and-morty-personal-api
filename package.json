@@ -9,6 +9,10 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "start": "tsx src/server.ts",
+    "db:schema": "dotenv -- bash -c 'psql \"$DATABASE_URL\" -f db/schema.sql'",
+    "db:seed": "dotenv -- bash -c 'psql \"$DATABASE_URL\" -f db/seed.sql'",
+    "db:tables": "dotenv -- bash -c 'psql \"$DATABASE_URL\" -c \"\\\\dt\"'",
+    "db:characters": "dotenv -- bash -c 'psql \"$DATABASE_URL\" -c \"SELECT * FROM characters ORDER BY name\"'",
     "check": "biome check",
     "check:write": "biome check --write",
     "typecheck": "tsc --noEmit",
@@ -25,13 +29,17 @@
     "@biomejs/biome": "2.6.9",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.6",
+    "@types/pg": "^8.23.1",
+    "dotenv-cli": "^8.0.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   },
   "dependencies": {
+    "dotenv": "^16.5.0",
     "express": "^5.2.1",
-    "http-status-codes": "^2.3.0"
+    "http-status-codes": "^2.3.0",
+    "pg": "^8.16.3"
   }
 }

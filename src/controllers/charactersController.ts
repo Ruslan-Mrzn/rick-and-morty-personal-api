@@ -11,49 +11,49 @@ import {
   replaceCharacter,
 } from "@/services";
 
-export function listCharactersHandler(req: Request, res: Response) {
-  const characters = listCharacters(req.filters);
+export async function listCharactersHandler(req: Request, res: Response) {
+  const characters = await listCharacters(req.filters);
   res.status(StatusCodes.OK).json(characters);
 }
 
-export function getCharactersStatsHandler(_req: Request, res: Response) {
-  const stats = getCharactersStats();
+export async function getCharactersStatsHandler(_req: Request, res: Response) {
+  const stats = await getCharactersStats();
   res.status(StatusCodes.OK).json(stats);
 }
 
-export function getCharacterHandler(
+export async function getCharacterHandler(
   req: Request<{ id: string }>,
   res: Response,
 ) {
-  const character = getCharacterById(req.params.id);
+  const character = await getCharacterById(req.params.id);
   res.status(StatusCodes.OK).json(character);
 }
 
-export function createCharacterHandler(req: Request, res: Response) {
-  const created = createCharacter(req.characterInput);
+export async function createCharacterHandler(req: Request, res: Response) {
+  const created = await createCharacter(req.characterInput);
   res.status(StatusCodes.CREATED).json(created);
 }
 
-export function replaceCharacterHandler(
+export async function replaceCharacterHandler(
   req: Request<{ id: string }>,
   res: Response,
 ) {
-  const replaced = replaceCharacter(req.params.id, req.characterInput);
+  const replaced = await replaceCharacter(req.params.id, req.characterInput);
   res.status(StatusCodes.OK).json(replaced);
 }
 
-export function patchCharacterHandler(
+export async function patchCharacterHandler(
   req: Request<{ id: string }>,
   res: Response,
 ) {
-  const patched = patchCharacter(req.params.id, req.characterPatch);
+  const patched = await patchCharacter(req.params.id, req.characterPatch);
   res.status(StatusCodes.OK).json(patched);
 }
 
-export function removeCharacterHandler(
+export async function removeCharacterHandler(
   req: Request<{ id: string }>,
   res: Response,
 ) {
-  removeCharacter(req.params.id);
+  await removeCharacter(req.params.id);
   res.status(StatusCodes.NO_CONTENT).end();
 }

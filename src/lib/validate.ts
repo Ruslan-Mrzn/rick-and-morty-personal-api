@@ -4,7 +4,7 @@ import type {
   CharacterInput,
   CharacterPatch,
   CharacterStatus,
-} from "@/data/characters";
+} from "@/types";
 
 const STATUSES: CharacterStatus[] = ["alive", "dead", "unknown"];
 const GENDERS: CharacterGender[] = ["male", "female", "genderless", "unknown"];
@@ -116,7 +116,7 @@ export function parseCharacterFilters(query: unknown): CharacterFilters | null {
 
     if (typeof raw !== "string") return null;
 
-    const species = raw.trim().toLowerCase();
+    const species = raw.trim();
     if (!isNonEmptyString(species)) return null;
 
     filters.species = species;

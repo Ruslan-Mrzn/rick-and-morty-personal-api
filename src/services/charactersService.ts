@@ -1,101 +1,99 @@
-import { randomUUID } from "node:crypto";
 import { StatusCodes } from "http-status-codes";
 
-import {
-  type Character,
-  type CharacterFilters,
-  type CharacterInput,
-  type CharacterPatch,
-  type CharacterStatus,
-  type CharactersStats,
-  characters,
-} from "@/data";
 import { HttpError } from "@/lib";
+import {
+  countAllCharacters,
+  countCharactersByStatus,
+  deleteCharacterById,
+  findAllCharacters,
+  findCharacterById,
+  insertCharacter,
+  updateCharacterById,
+} from "@/repositories";
+import type {
+  Character,
+  CharacterFilters,
+  CharacterInput,
+  CharacterPatch,
+  CharacterStatus,
+  CharactersStats,
+} from "@/types";
 
-function findCharacter(id: string): Character | undefined {
-  return characters.find((character) => character.id === id);
+function characterNotFound(): HttpError {
+  return new HttpError(StatusCodes.NOT_FOUND, "Character not found");
 }
 
-export function listCharacters(filters?: CharacterFilters): Character[] {
-  const status = filters?.status;
-  const species = filters?.species;
-
-  return characters.filter((character) => {
-    if (status !== undefined && character.status !== status) {
-      return false;
-    }
-
-    if (species !== undefined && character.species.toLowerCase() !== species) {
-      return false;
-    }
-
-    return true;
-  });
+export async function listCharacters(
+  filters?: CharacterFilters,
+): Promise<Character[]> {
+  return findAllCharacters(filters);
 }
 
-export function getCharactersStats(): CharactersStats {
+export async function getCharactersStats(): Promise<CharactersStats> {
+  const [total, counts] = await Promise.all([
+    countAllCharacters(),
+    countCharactersByStatus(),
+  ]);
+
   const byStatus: Record<CharacterStatus, number> = {
     alive: 0,
     dead: 0,
     unknown: 0,
   };
 
-  for (const character of characters) {
-    byStatus[character.status] += 1;
+  for (const { status, count } of counts) {
+    byStatus[status] = count;
   }
 
-  return { total: characters.length, byStatus };
+  return { total, byStatus };
 }
 
-export function getCharacterById(id: string): Character {
-  const character = findCharacter(id);
+export async function getCharacterById(id: string): Promise<Character> {
+  const character = await findCharacterById(id);
 
-  if (character === undefined) {
-    throw new HttpError(StatusCodes.NOT_FOUND, "Character not found");
+  if (character === null) {
+    throw characterNotFound();
   }
 
   return character;
 }
 
-export function createCharacter(input: CharacterInput): Character {
-  const created = { ...input, id: randomUUID() };
-  characters.push(created);
-  return created;
+export async function createCharacter(
+  input: CharacterInput,
+): Promise<Character> {
+  return insertCharacter(input);
 }
 
-export function replaceCharacter(id: string, input: CharacterInput): Character {
-  const current = findCharacter(id);
+export async function replaceCharacter(
+  id: string,
+  input: CharacterInput,
+): Promise<Character> {
+  const replaced = await updateCharacterById(id, input);
 
-  if (current === undefined) {
-    throw new HttpError(StatusCodes.NOT_FOUND, "Character not found");
+  if (replaced === null) {
+    throw characterNotFound();
   }
 
-  const replaced = { ...input, id };
-  characters[characters.indexOf(current)] = replaced;
   return replaced;
 }
 
-export function patchCharacter(
+export async function patchCharacter(
   id: string,
-  patchData: CharacterPatch,
-): Character {
-  const current = findCharacter(id);
+  patch: CharacterPatch,
+): Promise<Character> {
+  const patched = await updateCharacterById(id, patch);
 
-  if (current === undefined) {
-    throw new HttpError(StatusCodes.NOT_FOUND, "Character not found");
+  if (patched === null) {
+    throw characterNotFound();
   }
 
-  const patched = { ...current, ...patchData, id };
-  characters[characters.indexOf(current)] = patched;
   return patched;
 }
 
-export function removeCharacter(id: string): void {
-  const current = findCharacter(id);
+export async function removeCharacter(id: string): Promise<void> {
+  const deleted = await deleteCharacterById(id);
 
-  if (current === undefined) {
-    throw new HttpError(StatusCodes.NOT_FOUND, "Character not found");
+  if (!deleted) {
+    throw characterNotFound();
   }
-
-  characters.splice(characters.indexOf(current), 1);
 }
