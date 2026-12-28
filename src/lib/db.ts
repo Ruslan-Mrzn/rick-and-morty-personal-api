@@ -11,7 +11,7 @@ export const pool = new Pool({
   ssl: { rejectUnauthorized: false },
   max: 5,
   idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 5_000,
+  connectionTimeoutMillis: 10_000,
   options:
     "-c statement_timeout=5000 -c idle_in_transaction_session_timeout=10000",
 });
